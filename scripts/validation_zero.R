@@ -46,7 +46,7 @@ tr <- CharacterAndLineageDivRates(c(lambda_0, lambda_1),
                                   standard_deviation,
                                   sampling_fraction, trait,
                                   phy,
-                                  num_lambda_discretization = 6,
+                                  num_lambda_discretization = 7,
                                   num_mu_discretization = 1)
 
 monitors <- list(
