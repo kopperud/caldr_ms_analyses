@@ -1,5 +1,7 @@
 ## Validation of the CALDR model
 #
+# Setup zero:  simulate backbone trees from the CBD model
+#              use this to test for false positive inference
 #
 # Setup one:   simulate a tree with __one__ background shift
 #              event (lambda upshift), and simulate unrelated, binary 
@@ -7,7 +9,6 @@
 #
 # Setup two:   Simulate a tree with one trait change event.
 #              No background shift events.
-#
 #
 # Setup three: Simulate a tree with two events:
 #              - one background shift event
@@ -33,14 +34,14 @@ draw_random_node <- function(time1, phy){
 }
 
 ## graft a young tree onto an older tree
-graft_tree <- function(old_tree, young_tree, break_time){
+graft_tree <- function(old_tree, young_tree, break_time, suffix = "x"){
   node_index <- draw_random_node(break_time, old_tree)
   
   nd <- node.depth.edgelength(old_tree)
   old_height <- max(nd)
   
   ## add some extra tip label
-  young_tree$tip.label <- paste0(young_tree$tip.label, "x")
+  young_tree$tip.label <- paste0(young_tree$tip.label, suffix)
   
   ## ensure that the grafted tree stays ultrametric
   time_node_to_present <- old_height - nd[node_index] 
@@ -71,6 +72,24 @@ graft_tree <- function(old_tree, young_tree, break_time){
   hybrid_tree <- drop.tip(hybrid_tree, tips_to_drop, collapse.singles = TRUE) 
   
   return(hybrid_tree)
+}
+
+sim_mkv_trait <- function(phy, rate, max_tries = 1000){
+  Q <- matrix(c(-rate, rate,
+                 rate, -rate), nrow = 2, byrow = TRUE,
+              dimnames = list(c("0", "1"), c("0", "1")))
+
+  for (k in seq_len(max_tries)){
+    root_state <- sample(c("0", "1"), 1) ## stationary distribution is (0.5, 0.5)
+    x <- rTraitDisc(phy, model = Q, states = c("0", "1"),
+                    root.value = which(c("0", "1") == root_state),
+                    ancestor = FALSE)
+    ## Mkv: only keep datasets where the trait is variable
+    if (length(unique(x)) == 2){
+      return(x)
+    }
+  }
+  stop("could not simulate a variable trait")
 }
 
 ## simulate backbone trees 
@@ -104,13 +123,8 @@ expected_number_of_tips(0.13, 0.235, 40)
 
 
 upshift_unobserved_trees <- list()
-#upshift_mu_trees <- list()
-#downshift_trees <- list()
-
 for (i in 1:20){
   upshift_unobserved_trees[[i]] <- graft_tree(backbone_trees[[i]], high_div_lambda_trees[[i]], 45)
-  #upshift_mu_trees[[i]] <- graft_tree(backbone_trees[[i]], high_div_mu_trees[[i]], 45)
-  #downshift_trees[[i]] <- graft_tree(backbone_trees[[i]], low_div_trees[[i]], 20)
 }
 
 plot.phylo(upshift_unobserved_trees[[2]], show.tip.label = FALSE)
@@ -118,78 +132,107 @@ plot.phylo(upshift_unobserved_trees[[2]], show.tip.label = FALSE)
 ntip1 <- sapply(backbone_trees, function(x) length(x$tip.label))
 ntip2 <- sapply(upshift_unobserved_trees, function(x) length(x$tip.label))
 
-xmax <- max(ntip1, ntip2)#, ntip3, ntip4)
-xmin <- min(ntip1, ntip2)#, ntip3, ntip4)
-xlim = c(xmin-1, xmax+1)
-
-n = 5
-par(mfrow = c(2,1)); 
-hist(ntip1, breaks = n, xlim = xlim);
-hist(ntip2, breaks = n, xlim = xlim); #hist(ntip3, breaks = n, xlim = xlim); 
-par(mfrow=c(1,1))
-
-par(mfrow = c(1,2)); 
-hist(ntip2 - ntip1[1:20], main = "upshift - backbone", breaks = 20);
-hist(ntip3 - ntip1[1:20], main = "downshift - backbone", breaks = 20);
-par(mfrow=c(1,1))
-
-
-
-## save to file
-#for (i in seq_along(upshift_trees)){
-for (i in 1:20){
+## save the backbone trees to file
+for (i in seq_along(backbone_trees)){
+  trait_rate <- 0.02   ## symmetric transition rate between states 0 and 1
+  x <- sim_mkv_trait(backbone_trees[[i]], trait_rate)
+  
+  ## first write the tree 
   fpath <- paste0("data/simulations/grafts/backbone/", i, ".tre")
   write.tree(backbone_trees[[i]], fpath) 
   
-  fpath <- paste0("data/simulations/grafts/upshift_unobserved/", i, ".tre")
-  write.tree(upshift_unobserved_trees[[i]], fpath) 
+  ## second write the trait data 
+  fpath <- paste0("data/simulations/grafts/backbone/", i, ".csv")
+  df <- data.frame(taxon = names(x), state = as.integer(as.character(x)))
+  write.csv(df, fpath, row.names = FALSE, quote = FALSE)
+}
   
+
   #fpath <- paste0("data/simulations/grafts/upshift_mu/", i, ".tre")
   #write.tree(upshift_mu_trees[[i]], fpath) 
   
   #fpath <- paste0("data/simulations/grafts/downshift/", i, ".tre")
   #write.tree(downshift_trees[[i]], fpath) 
-}
 
 
 ## Setup one, trait part: simulate a binary trait that is unrelated to the
 ## diversification process (symmetric Mk model, conditioned on both states
 ## being observed, i.e. the Mkv ascertainment bias correction)
-trait_rate <- 0.02   ## symmetric transition rate between states 0 and 1
 
-sim_mkv_trait <- function(phy, rate, max_tries = 1000){
-  Q <- matrix(c(-rate, rate,
-                 rate, -rate), nrow = 2, byrow = TRUE,
-              dimnames = list(c("0", "1"), c("0", "1")))
-
-  for (k in seq_len(max_tries)){
-    root_state <- sample(c("0", "1"), 1) ## stationary distribution is (0.5, 0.5)
-    x <- rTraitDisc(phy, model = Q, states = c("0", "1"),
-                    root.value = which(c("0", "1") == root_state),
-                    ancestor = FALSE)
-    ## Mkv: only keep datasets where the trait is variable
-    if (length(unique(x)) == 2){
-      return(x)
-    }
-  }
-  stop("could not simulate a variable trait")
-}
-
-#dir.create("data/simulations/grafts/upshift_unobserved_traits", showWarnings = FALSE, recursive = TRUE)
 
 upshift_unobserved_traits <- list()
 for (i in seq_along(upshift_unobserved_trees)){
+  
+  trait_rate <- 0.02   ## symmetric transition rate between states 0 and 1
   x <- sim_mkv_trait(upshift_unobserved_trees[[i]], trait_rate)
   upshift_unobserved_traits[[i]] <- x
+ 
+  ## first write the tree 
+  fpath <- paste0("data/simulations/grafts/upshift_unobserved/", i, ".tre")
+  write.tree(upshift_unobserved_trees[[i]], fpath) 
 
-  fpath <- paste0("data/simulations/grafts/upshift_unobserved_traits/", i, ".csv")
+  ## second write the trait data 
+  fpath <- paste0("data/simulations/grafts/upshift_unobserved/", i, ".csv")
   df <- data.frame(taxon = names(x), state = as.integer(as.character(x)))
   write.csv(df, fpath, row.names = FALSE, quote = FALSE)
 }
 
 ## quick check: plot one tree with the simulated trait at the tips
 plot.phylo(upshift_unobserved_trees[[1]], show.tip.label = FALSE, type = "fan")
+#ggtree(upshift_observed_trees[[1]], layout = "circular") 
 tiplabels(pch = 19, col = c("steelblue", "firebrick")[as.integer(as.character(upshift_unobserved_traits[[1]])) + 1], cex = 0.4)
+
+## Setup two: tree with trait-dependent diversification 
+##            instead of modeling using BiSSE, we assign
+##            the in-clade to the trait state one, and the
+##            out-group to the trait state two
+upshift_observed_traits <- list()
+for (i in seq_along(upshift_unobserved_trees)){
+  phy <- upshift_unobserved_trees[[i]]
+  trait <- ifelse(grepl("x", phy$tip.label), "1", "0")
+  names(trait) <- phy$tip.label
+  upshift_observed_traits[[i]] <- trait
+  
+  ## first write the tree 
+  fpath <- paste0("data/simulations/grafts/upshift_observed/", i, ".tre")
+  write.tree(upshift_unobserved_trees[[i]], fpath) 
+
+  ## second write the trait data 
+  fpath <- paste0("data/simulations/grafts/upshift_observed/", i, ".csv")
+  df <- data.frame(taxon = names(trait), state = as.integer(as.character(trait)))
+  write.csv(df, fpath, row.names = FALSE, quote = FALSE)
+}
+
+# save to file
+
+## Setup three: two events: one background rate shift event, and one shift event
+##              that corresponds to the observed trait
+trait_and_background_trees <- list()
+for (i in 1:20){
+  phy <- graft_tree(backbone_trees[[i]], high_div_lambda_trees[[i]], 45)
+  phy <- graft_tree(phy, high_div_lambda_trees[[i]], 45, suffix = "z")
+  
+  trait_and_background_trees[[i]] <- phy
+}
+
+## save them to a file
+trait_and_background_traits <- list()
+for (i in seq_along(trait_and_background_trees)){
+  phy <- trait_and_background_trees[[i]]
+  trait <- ifelse(grepl("x", phy$tip.label), "1", "0")
+  names(trait) <- phy$tip.label
+  trait_and_background_traits[[i]] <- trait
+  
+  ## first write the tree 
+  fpath <- paste0("data/simulations/grafts/trait_and_background/", i, ".tre")
+  write.tree(trait_and_background_trees[[i]], fpath) 
+
+  ## second write the trait data 
+  fpath <- paste0("data/simulations/grafts/trait_and_background/", i, ".csv")
+  df <- data.frame(taxon = names(trait), state = as.integer(as.character(trait)))
+  write.csv(df, fpath, row.names = FALSE, quote = FALSE)
+}
+
 
 
 ## some quick plots
