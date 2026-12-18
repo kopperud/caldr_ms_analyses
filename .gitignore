@@ -1,3 +1,4 @@
 figures/*.pdf
 output/*.csv
 **/history.txt
+.Rproj.user
