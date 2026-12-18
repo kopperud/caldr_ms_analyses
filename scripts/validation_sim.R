@@ -107,19 +107,24 @@ j = 1; for (i in seq_along(tr)){
 
 ## simulate high-diversity trees for a short time 
 high_div_lambda_trees <- tess.sim.age(n = 20, age = 15, lambda = 0.52, mu = 0.235)
+high_div_lambda_trees2 <- tess.sim.age(n = 20, age = 15, lambda = 0.5705, mu = 0.235, MRCA = F, maxTaxa = 700)
+#high_div_lambda_trees3 <- tess.sim.age(n = 20, age = 15, lambda = 0.73, mu = 0.4, MRCA = F)
+#sapply(high_div_lambda_trees3, Ntip) |> mean()
+#sapply(high_div_lambda_trees3, Ntip) |> sort()
 
 #high_div_mu_trees <- tess.sim.age(n = 20, age = 15, lambda = 0.325, mu = 0.0)
 ## simulate low-diversity trees for a longer time (so we might have a chance of recovering them)
 #low_div_trees <- tess.sim.age(n = 500, age = 40, lambda = 0.13, mu = 0.235)
 
-expected_number_of_tips <- function(lambda, mu, age){
-  res <- 2 * (1 + (lambda/(lambda-mu))*(exp(age*(lambda-mu))-1))
+expected_number_of_tips <- function(lambda, mu, age, num_starting_lineages = 2){
+  res <- num_starting_lineages * (1 + (lambda/(lambda-mu))*(exp(age*(lambda-mu))-1))
   return(res)
 }
 expected_number_of_tips(0.325, 0.235, 60)
 expected_number_of_tips(0.52, 0.235, 15)
-expected_number_of_tips(0.325, 0.0, 15)
-expected_number_of_tips(0.13, 0.235, 40)
+expected_number_of_tips(0.5705, 0.235, 15, num_starting_lineages = 1)
+#expected_number_of_tips(0.325, 0.0, 15)
+#expected_number_of_tips(0.13, 0.235, 40)
 
 
 upshift_unobserved_trees <- list()
@@ -127,7 +132,7 @@ for (i in 1:20){
   upshift_unobserved_trees[[i]] <- graft_tree(backbone_trees[[i]], high_div_lambda_trees[[i]], 45)
 }
 
-plot.phylo(upshift_unobserved_trees[[2]], show.tip.label = FALSE)
+plot.phylo(upshift_unobserved_trees[[10]], show.tip.label = FALSE)
 
 ntip1 <- sapply(backbone_trees, function(x) length(x$tip.label))
 ntip2 <- sapply(upshift_unobserved_trees, function(x) length(x$tip.label))
