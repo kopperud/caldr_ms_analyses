@@ -6,7 +6,7 @@ library(ape)
 read.extended.newick <- function(txt){
   #con <- textConnection(txt)
   #tr <- treeio::read.beast.newick(con)
-  tr <- fastbeast::read_beast_string(txt)
+  tr <- fastreadbeast::read_beast_string(txt)
   
   return(tr)
 }
@@ -150,7 +150,7 @@ load("output/mcmc_validation_three_20.rda")
 load("output/mcmc_validation_three_19.rda")
 
 library(ggplot2)
-tr <- fastbeast::read_beast_string(df$branch_rates[[200]])
+tr <- fastreadbeast::read_beast_string(df$branch_rates[[200]])
 ggtree::ggtree(tr, aes(color = netdiv))
 
 
